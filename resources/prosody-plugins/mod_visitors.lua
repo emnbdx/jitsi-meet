@@ -111,7 +111,9 @@ local function send_visitors_iq(conference_service, room, type)
                     senderId = poll.senderId,
                     senderName = poll.senderName,
                     question = poll.question,
-                    answers = poll.answers
+                    answers = poll.answers,
+                    singleAnswer = poll.singleAnswer,
+                    closed = poll.closed
                 };
             end
 
@@ -497,6 +499,14 @@ process_host_module(main_muc_component_config, function(host_module, host)
             -- Find the occupant
             local occupant = room:get_occupant_by_nick(to);
             if occupant then
+                -- This route does not go through the MUC, thus muc-private-message
+                -- does not fire for it. Give the filters a chance to block the
+                -- message, the same as the group-chat route above does.
+                if host_module:fire_event('jitsi-visitor-private-message-pre-route', event) then
+                    -- message filtered
+                    return true;
+                end
+
                 -- Add addresses element (XEP-0033) to store original visitor JID for reply functionality
                 stanza:tag('addresses', { xmlns = 'http://jabber.org/protocol/address' })
                   :tag('address', { type = 'ofrom', jid = stanza.attr.from }):up()
@@ -563,6 +573,10 @@ process_host_module(main_muc_component_config, function(host_module, host)
         for conference_service in pairs(vnodes) do
             send_visitors_iq(conference_service, room, 'update');
         end
+    end);
+    -- a closure as update_vnodes_for_room is only assigned further down in this file
+    host_module:hook('poll-closed', function (event)
+        update_vnodes_for_room(event);
     end);
     host_module:hook('answer-poll', function (event)
         local room, stanza = event.room, event.event.stanza;

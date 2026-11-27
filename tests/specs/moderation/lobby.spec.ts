@@ -200,11 +200,12 @@ describe('Lobby', () => {
         expect(await p3.getLobbyScreen().isLobbyRoomJoined()).toBe(false);
     });
 
-    it('change of moderators in lobby', async () => {
+    it('change of moderators in lobby', async function() {
         // The test below is only correct when the environment is configured to automatically elect a new moderator
         // when the moderator leaves. For environments where this is not the case, the test is skipped.
         if (!expectations.autoModerator) {
-            return;
+            // eslint-disable-next-line @typescript-eslint/no-invalid-this
+            this.skip();
         }
         await hangupAllParticipants();
 
@@ -293,11 +294,12 @@ describe('Lobby', () => {
         await p3.waitForRemoteStreams(2);
     });
 
-    it('moderator leaves while lobby enabled', async () => {
+    it('moderator leaves while lobby enabled', async function() {
         // The test below is only correct when the environment is configured to automatically elect a new moderator
         // when the moderator leaves. For environments where this is not the case, the test is skipped.
         if (!expectations.autoModerator) {
-            return;
+            // eslint-disable-next-line @typescript-eslint/no-invalid-this
+            this.skip();
         }
         const { p1, p2, p3 } = ctx;
 
@@ -466,11 +468,9 @@ async function enterLobby(participant: Participant, enterDisplayName = false, us
     expect(await joinButton.isExisting()).toBe(true);
 
     if (enterDisplayName) {
-        let classes = await joinButton.getAttribute('class') || '';
-
         if (!usePreJoin) {
             // check join button is disabled
-            expect(classes).toContain('disabled');
+            expect(await joinButton.isEnabled()).toBe(false);
         }
 
         // TODO check that password is hidden as the room does not have password
@@ -480,8 +480,10 @@ async function enterLobby(participant: Participant, enterDisplayName = false, us
         await screen.enterDisplayName(P3);
 
         // check join button is enabled
-        classes = await joinButton.getAttribute('class') || '';
-        expect(classes).not.toContain('disabled');
+        await joinButton.waitForEnabled({
+            timeout: 3000,
+            timeoutMsg: 'join button was not enabled after entering a display name'
+        });
     }
 
     // click join button
